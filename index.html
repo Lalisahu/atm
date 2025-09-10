@@ -1,0 +1,453 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Advanced ATM - Web (HTML/CSS/JS)</title>
+  <style>
+    :root{--bg:#0f1724;--card:#0b1220;--accent:#2563eb;--muted:#94a3b8;--glass: rgba(255,255,255,0.04)}
+    *{box-sizing:border-box}
+    body{font-family:Inter,system-ui,Segoe UI,Roboto,Arial; margin:0; min-height:100vh; background:linear-gradient(180deg,#071027 0%, #07172b 60%); color:#e6eef8}
+    .wrap{max-width:1100px;margin:30px auto;padding:18px}
+    header{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px}
+    h1{font-size:20px;margin:0}
+    .grid{display:grid;grid-template-columns:360px 1fr;gap:18px}
+
+    .card{background:linear-gradient(180deg,var(--card), #061025);padding:18px;border-radius:12px;box-shadow:0 6px 20px rgba(2,6,23,0.6)}
+    label{display:block;font-size:13px;color:var(--muted);margin-bottom:6px}
+    input,select,button,textarea{width:100%;padding:10px;border-radius:8px;border:1px solid rgba(255,255,255,0.04);background:transparent;color:inherit;font-size:14px}
+    .btn{background:var(--accent);border:none;color:white;padding:10px 12px;border-radius:8px;cursor:pointer}
+    .muted{color:var(--muted);font-size:13px}
+
+    .small{font-size:13px}
+    .actions{display:flex;gap:8px;margin-top:10px}
+    .flex{display:flex;gap:8px}
+    .center{display:flex;align-items:center;gap:8px}
+
+    /* dashboard */
+    .dash-grid{display:grid;grid-template-columns:1fr 340px;gap:16px}
+    .balance{font-size:28px;font-weight:600}
+    .tx-list{max-height:340px;overflow:auto}
+    .tx{padding:8px;border-radius:8px;margin-bottom:8px;background:var(--glass);display:flex;justify-content:space-between}
+    .ok{color:#34d399}
+    .bad{color:#fb7185}
+
+    footer{margin-top:14px;color:var(--muted);font-size:13px}
+
+    /* modal */
+    .modal{position:fixed;inset:0;display:none;place-items:center;background:linear-gradient(rgba(2,6,23,0.6),rgba(2,6,23,0.6));z-index:40}
+    .modal.open{display:grid}
+    .modal-card{width:360px;background:#071022;padding:18px;border-radius:10px}
+
+    .topbar{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+    .danger{background:#b91c1c}
+
+    .hint{font-size:12px;color:var(--muted);margin-top:6px}
+
+    @media (max-width:900px){.grid{grid-template-columns:1fr} .dash-grid{grid-template-columns:1fr}}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <h1>Advanced ATM — Web (HTML / CSS / JS)</h1>
+      <div class="small muted">Client-side demo — data stored in browser (localStorage)</div>
+    </header>
+
+    <div class="grid">
+      <!-- left: auth / create / admin -->
+      <div class="card" id="panel-left">
+        <div id="auth-area">
+          <h3>Login</h3>
+          <label>Account Number</label>
+          <input id="login-acc" placeholder="e.g. 1001" />
+          <label>PIN</label>
+          <input id="login-pin" type="password" placeholder="4-6 digit PIN" />
+          <div class="actions">
+            <button class="btn" id="btn-login">Login</button>
+            <button id="btn-guest" class="btn" style="background:#475569">Demo</button>
+          </div>
+
+          <hr style="margin:14px 0;border:none;border-top:1px solid rgba(255,255,255,0.03)">
+
+          <h3>Create Account</h3>
+          <label>Name</label>
+          <input id="create-name" placeholder="Your full name" />
+          <label>Set PIN</label>
+          <input id="create-pin" type="password" placeholder="4-6 digits" />
+          <label>Initial deposit (₹)</label>
+          <input id="create-init" type="number" placeholder="0" min="0" />
+          <div class="actions">
+            <button class="btn" id="btn-create">Create</button>
+            <button id="btn-clear" class="btn" style="background:#374151">Clear</button>
+          </div>
+
+          <hr style="margin:14px 0;border:none;border-top:1px solid rgba(255,255,255,0.03)">
+
+          <h3>Admin</h3>
+          <label>Admin Password</label>
+          <input id="admin-pass" type="password" placeholder="Hint: admin123" />
+          <div class="actions"><button class="btn" id="btn-admin">Open Admin</button></div>
+          <div class="hint">Admin can view/unlock accounts & backup data.</div>
+        </div>
+
+        <div id="guest-area" style="display:none">
+          <h3 class="muted">You are logged in as demo</h3>
+          <div class="actions"><button id="btn-guest-logout" class="btn">Logout Demo</button></div>
+        </div>
+
+      </div>
+
+      <!-- right: dashboard -->
+      <div class="card" id="panel-right">
+        <div id="welcome">
+          <div class="topbar">
+            <div>
+              <div class="muted">Not logged in — use left panel to login or create an account</div>
+            </div>
+            <div class="muted">Local demo</div>
+          </div>
+
+          <div style="display:flex;gap:12px;flex-wrap:wrap">
+            <div style="min-width:220px;padding:12px;border-radius:10px;background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01))">
+              <div class="muted">Total Accounts</div>
+              <div id="stat-acc" class="balance">0</div>
+            </div>
+            <div style="min-width:220px;padding:12px;border-radius:10px;background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01))">
+              <div class="muted">System Balance (sum)</div>
+              <div id="stat-sum" class="balance">₹0</div>
+            </div>
+          </div>
+        </div>
+
+        <div id="dashboard" style="display:none">
+          <div class="dash-grid">
+            <div>
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+                <div>
+                  <div class="muted">Welcome</div>
+                  <div id="user-name" style="font-weight:600;font-size:18px">User</div>
+                  <div class="muted small">Acc: <span id="user-acc">-</span></div>
+                </div>
+                <div style="text-align:right">
+                  <div class="muted">Balance</div>
+                  <div id="user-balance" class="balance">₹0.00</div>
+                </div>
+              </div>
+
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px">
+                <button class="btn" id="btn-withdraw">Withdraw</button>
+                <button class="btn" id="btn-deposit">Deposit</button>
+                <button class="btn" id="btn-transfer" style="grid-column:1 / -1">Transfer</button>
+                <button class="btn" id="btn-change-pin" style="background:#10b981">Change PIN</button>
+              </div>
+
+              <div>
+                <h4 class="muted">Mini Statement</h4>
+                <div class="tx-list card" id="tx-list" style="padding:12px"></div>
+              </div>
+
+            </div>
+
+            <div>
+              <div style="display:flex;justify-content:space-between;align-items:center">
+                <div class="muted">Actions</div>
+                <div class="muted"> <button id="btn-logout" class="btn" style="background:#ef4444;padding:8px 10px">Logout</button></div>
+              </div>
+
+              <div style="margin-top:12px">
+                <label>Download Receipt (last txn)</label>
+                <div class="flex"><button id="btn-receipt" class="btn">Download</button><button id="btn-copy-acc" class="btn" style="background:#475569">Copy Acc</button></div>
+                <div class="hint">Receipts are simple text files generated in browser.</div>
+              </div>
+
+              <hr style="margin:12px 0;border:none;border-top:1px solid rgba(255,255,255,0.03)">
+
+              <div>
+                <h4 class="muted">Account Info</h4>
+                <div class="muted small">Locked: <span id="acct-locked">No</span></div>
+                <div class="muted small">Wrong attempts: <span id="acct-attempts">0</span></div>
+              </div>
+
+              <hr style="margin:12px 0;border:none;border-top:1px solid rgba(255,255,255,0.03)">
+
+              <div>
+                <h4 class="muted">Quick Tools</h4>
+                <button id="btn-download-all" class="btn" style="background:#0ea5e9">Backup Data</button>
+                <div class="hint">Backup saves JSON file of all accounts.</div>
+              </div>
+
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+    <footer class="muted">Demo ATM — not for production use. All data stored locally in your browser.</footer>
+  </div>
+
+  <!-- Modal area -->
+  <div id="modal" class="modal">
+    <div class="modal-card card">
+      <div class="topbar"><div id="modal-title">Modal</div><button id="modal-close" class="btn" style="background:#374151;padding:6px 8px">Close</button></div>
+      <div id="modal-body"></div>
+    </div>
+  </div>
+
+  <script>
+  // Advanced ATM Web — single-file app
+  // Persistence: localStorage under key 'atm_web_data'
+  // Uses Web Crypto API for PIN hashing (SHA-256)
+
+  const STORAGE_KEY = 'atm_web_data_v1';
+  const OTP_THRESHOLD = 5000; // OTP for >= this
+  const LOCK_THRESHOLD = 3;   // wrong PIN attempts
+
+  // --------- helpers ---------
+  async function hashPin(pin){
+    const enc = new TextEncoder();
+    const data = enc.encode(pin);
+    const hash = await crypto.subtle.digest('SHA-256', data);
+    return Array.from(new Uint8Array(hash)).map(b=>b.toString(16).padStart(2,'0')).join('')
+  }
+
+  function now(){ return new Date().toLocaleString(); }
+
+  function loadData(){
+    try{
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if(!raw) return {accounts:{}, next:1001};
+      return JSON.parse(raw);
+    }catch(e){ console.error(e); return {accounts:{}, next:1001}; }
+  }
+  function saveData(d){ localStorage.setItem(STORAGE_KEY, JSON.stringify(d)); }
+
+  function createDemoIfEmpty(){
+    const d = loadData();
+    if(Object.keys(d.accounts).length===0){
+      (async()=>{
+        const a1 = await createAccountInternal(d,'Lalit Sahu','1234',10000);
+        const a2 = await createAccountInternal(d,'Test User','1111',5000);
+        saveData(d);
+        refreshStats();
+      })();
+    }else{
+      refreshStats();
+    }
+  }
+
+  async function createAccountInternal(data,name,pin,init){
+    const acc = String(data.next++);
+    const pin_hash = await hashPin(pin);
+    data.accounts[acc] = {name, pin_hash, balance: Number(init||0), transactions:[{ts:now(),type:'CREATE',amount:Number(init||0),note:'Account created'}], locked:false, wrong:0, created:now()};
+    return acc;
+  }
+
+  // UI helpers
+  const el = id => document.getElementById(id);
+  function showModal(title, bodyHtml){ el('modal-title').innerText=title; el('modal-body').innerHTML=bodyHtml; el('modal').classList.add('open'); }
+  function closeModal(){ el('modal').classList.remove('open'); }
+  el('modal-close').addEventListener('click', closeModal);
+
+  // core functions
+  async function createAccount(){
+    const name = el('create-name').value.trim();
+    const pin = el('create-pin').value.trim();
+    const init = Number(el('create-init').value || 0);
+    if(!name) return alert('Enter name');
+    if(!/^[0-9]{4,6}$/.test(pin)) return alert('PIN must be 4-6 digits');
+    const data = loadData();
+    const acc = await createAccountInternal(data,name,pin,init);
+    saveData(data);
+    refreshStats();
+    alert('Account created: ' + acc + '\nPIN: (hidden) — keep safe');
+    el('create-name').value=''; el('create-pin').value=''; el('create-init').value='';
+  }
+
+  async function authenticate(acc, pin){
+    const data = loadData();
+    const account = data.accounts[acc];
+    if(!account) return {ok:false, msg:'Account not found'};
+    if(account.locked) return {ok:false, msg:'Account is locked'};
+    const h = await hashPin(pin);
+    if(h===account.pin_hash){ account.wrong=0; saveData(data); return {ok:true, account}; }
+    account.wrong = (account.wrong||0)+1;
+    if(account.wrong>=LOCK_THRESHOLD){ account.locked=true; }
+    saveData(data);
+    return {ok:false, msg:'Wrong PIN', locked:account.locked, wrong:account.wrong};
+  }
+
+  async function login(){
+    const acc = el('login-acc').value.trim();
+    const pin = el('login-pin').value.trim();
+    if(!acc) return alert('Enter account number');
+    const res = await authenticate(acc,pin);
+    if(res.ok){ openDashboard(acc); } else { alert(res.msg + (res.wrong? ('\nAttempts: '+res.wrong) : '') ); refreshStats(); }
+  }
+
+  // dashboard state
+  let currentAcc = null;
+  function openDashboard(acc){
+    const data = loadData();
+    const a = data.accounts[acc];
+    if(!a) return alert('Account missing');
+    currentAcc = acc;
+    el('panel-left').querySelectorAll('input,button').forEach(x=>x.disabled=false);
+    el('welcome').style.display='none';
+    el('dashboard').style.display='block';
+    el('user-name').innerText = a.name;
+    el('user-acc').innerText = acc;
+    el('user-balance').innerText = '₹' + a.balance.toFixed(2);
+    el('acct-locked').innerText = a.locked? 'Yes' : 'No';
+    el('acct-attempts').innerText = a.wrong||0;
+    renderTxList(a.transactions || []);
+  }
+
+  function logout(){ currentAcc=null; el('dashboard').style.display='none'; el('welcome').style.display='block'; }
+
+  function renderTxList(txns){
+    const box = el('tx-list'); box.innerHTML='';
+    if(!txns || txns.length===0) box.innerHTML='<div class="muted">No transactions yet.</div>';
+    (txns.slice().reverse()).forEach(t=>{
+      const div = document.createElement('div'); div.className='tx';
+      const left = document.createElement('div'); left.innerHTML = `<div style="font-weight:600">${t.type}</div><div class="muted small">${t.ts}</div>`;
+      const right = document.createElement('div'); right.innerHTML = `<div style="text-align:right">₹${Number(t.amount||0).toFixed(2)}</div><div class="muted small">${t.note||''}</div>`;
+      if(t.type.indexOf('WITHDRAW')!==-1 || t.type.indexOf('OUT')!==-1) right.querySelector('div').className='bad';
+      div.appendChild(left); div.appendChild(right); box.appendChild(div);
+    });
+  }
+
+  function refreshStats(){
+    const d = loadData();
+    const total = Object.keys(d.accounts).length;
+    const sum = Object.values(d.accounts).reduce((s,a)=>s + Number(a.balance||0),0);
+    el('stat-acc').innerText = total;
+    el('stat-sum').innerText = '₹' + sum.toFixed(2);
+  }
+
+  // transactions with OTP simulation
+  function saveAndUpdate(data){ saveData(data); refreshStats(); openDashboard(currentAcc); }
+
+  function generateOTP(){ return Math.floor(100000 + Math.random()*900000); }
+
+  async function doWithdraw(){
+    const amt = Number(prompt('Enter withdraw amount (₹):'));
+    if(!amt || amt<=0) return alert('Invalid amount');
+    const data = loadData(); const acc = data.accounts[currentAcc];
+    if(amt>acc.balance) return alert('Insufficient balance');
+    if(amt>=OTP_THRESHOLD){
+      const otp = generateOTP();
+      showModal('OTP Verification', `<div class="muted">OTP (simulated): <strong>${otp}</strong></div><p class="hint">Enter the code to confirm</p><input id="modal-otp" placeholder="Enter OTP" /><div class="actions" style="margin-top:10px"><button id="modal-otp-ok" class="btn">Confirm</button></div>`);
+      document.getElementById('modal-otp-ok').onclick = ()=>{
+        const val = document.getElementById('modal-otp').value.trim();
+        if(val==String(otp)){
+          acc.balance -= amt; acc.transactions.push({ts:now(),type:'WITHDRAW',amount:amt,note:'ATM withdrawal (web)'});
+          saveAndUpdate(data); closeModal(); downloadReceipt(currentAcc, acc.transactions[acc.transactions.length-1]); alert('Withdrawal successful');
+        } else alert('Wrong OTP');
+      }
+    } else {
+      acc.balance -= amt; acc.transactions.push({ts:now(),type:'WITHDRAW',amount:amt,note:'ATM withdrawal (web)'});
+      saveAndUpdate(data); downloadReceipt(currentAcc, acc.transactions[acc.transactions.length-1]); alert('Withdrawal successful');
+    }
+  }
+
+  async function doDeposit(){
+    const amt = Number(prompt('Enter deposit amount (₹):'));
+    if(!amt || amt<=0) return alert('Invalid amount');
+    const data = loadData(); const acc = data.accounts[currentAcc];
+    acc.balance += amt; acc.transactions.push({ts:now(),type:'DEPOSIT',amount:amt,note:'Cash deposit (web)'});
+    saveAndUpdate(data); downloadReceipt(currentAcc, acc.transactions[acc.transactions.length-1]); alert('Deposit successful');
+  }
+
+  async function doTransfer(){
+    const to = prompt('Enter beneficiary account number:'); if(!to) return;
+    const amt = Number(prompt('Enter amount to transfer (₹):')); if(!amt || amt<=0) return alert('Invalid amount');
+    const data = loadData(); const acc = data.accounts[currentAcc]; const target = data.accounts[to];
+    if(!target) return alert('Beneficiary not found');
+    if(to===currentAcc) return alert('Cannot transfer to same account');
+    if(amt>acc.balance) return alert('Insufficient funds');
+    if(amt>=OTP_THRESHOLD){
+      const otp = generateOTP();
+      showModal('OTP for Transfer', `<div class="muted">OTP (simulated): <strong>${otp}</strong></div><p class="hint">Enter the code to confirm transfer of ₹${amt}</p><input id="modal-otp" placeholder="Enter OTP" /><div class="actions" style="margin-top:10px"><button id="modal-otp-ok" class="btn">Confirm</button></div>`);
+      document.getElementById('modal-otp-ok').onclick = ()=>{
+        const val = document.getElementById('modal-otp').value.trim();
+        if(val==String(otp)){
+          acc.balance -= amt; target.balance += amt;
+          acc.transactions.push({ts:now(),type:'TRANSFER_OUT',amount:amt,note:`To ${to}`});
+          target.transactions.push({ts:now(),type:'TRANSFER_IN',amount:amt,note:`From ${currentAcc}`});
+          saveAndUpdate(data); closeModal(); downloadReceipt(currentAcc, acc.transactions[acc.transactions.length-1]); alert('Transfer successful');
+        } else alert('Wrong OTP');
+      }
+    } else {
+      acc.balance -= amt; target.balance += amt;
+      acc.transactions.push({ts:now(),type:'TRANSFER_OUT',amount:amt,note:`To ${to}`});
+      target.transactions.push({ts:now(),type:'TRANSFER_IN',amount:amt,note:`From ${currentAcc}`});
+      saveAndUpdate(data); downloadReceipt(currentAcc, acc.transactions[acc.transactions.length-1]); alert('Transfer successful');
+    }
+  }
+
+  async function changePinFlow(){
+    const oldPin = prompt('Enter current PIN:');
+    if(!oldPin) return; const res = await authenticate(currentAcc, oldPin);
+    if(!res.ok) return alert('Wrong current PIN');
+    const newPin = prompt('Enter new PIN (4-6 digits):'); if(!newPin||!/^[0-9]{4,6}$/.test(newPin)) return alert('Invalid PIN');
+    const data = loadData(); const acc = data.accounts[currentAcc]; acc.pin_hash = await hashPin(newPin); saveAndUpdate(data); alert('PIN changed');
+  }
+
+  function downloadReceipt(acc, txn){
+    const text = `--- ATM RECEIPT ---\nAccount: ${acc}\nName: ${loadData().accounts[acc].name}\nTime: ${txn.ts}\nType: ${txn.type}\nAmount: ₹${Number(txn.amount).toFixed(2)}\nNote: ${txn.note}\nAvailable Balance: ₹${Number(loadData().accounts[acc].balance).toFixed(2)}\n-------------------`;
+    const blob = new Blob([text], {type:'text/plain'});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a'); a.href=url; a.download = `receipt_${acc}_${Date.now()}.txt`; document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
+  }
+
+  // admin
+  function adminOpen(){
+    const pass = el('admin-pass').value;
+    if(pass!=='admin123') return alert('Admin auth failed');
+    const d = loadData();
+    let html = `<div class=\"muted\">Total accounts: ${Object.keys(d.accounts).length}</div><div style=\"margin-top:8px;max-height:300px;overflow:auto\">`;
+    for(const [k,v] of Object.entries(d.accounts)){
+      html += `<div style=\"padding:8px;border-radius:8px;background:var(--glass);margin-bottom:8px\"><div style=\"display:flex;justify-content:space-between\"><div><strong>${k} - ${v.name}</strong><div class=\"muted small\">Bal: ₹${Number(v.balance).toFixed(2)}</div></div><div><button data-acc=\"${k}\" class=\"btn\" style=\"background:#f97316;margin-bottom:6px\">Unlock</button><br><button data-acc=\"${k}\" class=\"btn\" style=\"background:#94a3b8\">Delete</button></div></div></div>`;
+    }
+    html += '</div><div class="actions" style="margin-top:10px"><button id="admin-close" class="btn">Close</button><button id="admin-backup" class="btn" style="background:#06b6d4">Download Backup</button></div>';
+    showModal('Admin Console', html);
+    setTimeout(()=>{
+      document.querySelectorAll('.modal-card .btn[data-acc]').forEach(btn=>{
+        btn.onclick = (e)=>{
+          const acc = e.currentTarget.dataset.acc; if(e.currentTarget.innerText.trim()==='Unlock'){ const d=loadData(); d.accounts[acc].locked=false; d.accounts[acc].wrong=0; saveData(d); alert('Unlocked ' + acc); closeModal(); } else { if(confirm('Delete account '+acc+' ?')){ const d=loadData(); delete d.accounts[acc]; saveData(d); alert('Deleted'); closeModal(); } }
+        }
+      });
+      el('admin-close').onclick = closeModal;
+      el('admin-backup').onclick = ()=>{ const d=loadData(); const blob = new Blob([JSON.stringify(d, null,2)], {type:'application/json'}); const url=URL.createObjectURL(blob); const a=document.createElement('a'); a.href=url; a.download='atm_backup_'+Date.now()+'.json'; document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url); }
+    },50);
+  }
+
+  function backupAll(){ const d=loadData(); const blob=new Blob([JSON.stringify(d,null,2)],{type:'application/json'}); const url=URL.createObjectURL(blob); const a=document.createElement('a'); a.href=url; a.download='atm_backup_'+Date.now()+'.json'; document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url); }
+
+  // events
+  el('btn-create').addEventListener('click', createAccount);
+  el('btn-login').addEventListener('click', login);
+  el('btn-guest').addEventListener('click', ()=>{ const d=loadData(); const acc = Object.keys(d.accounts)[0]; if(acc) openDashboard(acc); });
+  el('btn-clear').addEventListener('click', ()=>{ el('create-name').value=''; el('create-pin').value=''; el('create-init').value=''; });
+  el('btn-admin').addEventListener('click', adminOpen);
+
+  el('btn-withdraw').addEventListener('click', ()=>{ if(!currentAcc) return alert('Login first'); doWithdraw(); });
+  el('btn-deposit').addEventListener('click', ()=>{ if(!currentAcc) return alert('Login first'); doDeposit(); });
+  el('btn-transfer').addEventListener('click', ()=>{ if(!currentAcc) return alert('Login first'); doTransfer(); });
+  el('btn-change-pin').addEventListener('click', ()=>{ if(!currentAcc) return alert('Login first'); changePinFlow(); });
+  el('btn-logout').addEventListener('click', ()=>{ logout(); });
+  el('btn-receipt').addEventListener('click', ()=>{ if(!currentAcc) return alert('Login first'); const d=loadData(); const acc=d.accounts[currentAcc]; if(!acc || acc.transactions.length===0) return alert('No transactions'); downloadReceipt(currentAcc, acc.transactions[acc.transactions.length-1]); });
+  el('btn-copy-acc').addEventListener('click', ()=>{ if(!currentAcc) return alert('Login first'); navigator.clipboard.writeText(currentAcc).then(()=>alert('Account copied: '+currentAcc)); });
+  el('btn-download-all').addEventListener('click', backupAll);
+
+  // init
+  createDemoIfEmpty();
+
+  // close modal on background click
+  el('modal').addEventListener('click', (e)=>{ if(e.target.id==='modal') closeModal(); });
+
+  </script>
+</body>
+</html>
